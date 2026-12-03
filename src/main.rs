@@ -134,6 +134,7 @@ async fn run_server() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
+    app_state.seed_demo_hitl_orders_if_enabled().await;
     app_state.event_broadcaster.set_persistent_mode(true);
     app_state.benchmark_broadcaster.set_persistent_mode(true);
     app_state.pipeline_telemetry.set_persistent_mode(true);

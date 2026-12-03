@@ -35,6 +35,38 @@ fn issue_write_bearer(validator: &JwtValidator) -> String {
 }
 
 #[tokio::test]
+async fn test_demo_hitl_queue_order_accepts_courtesy_credit_after_seed() {
+    let (state, publisher, validator) = AppState::with_in_memory();
+    let auth_header = issue_write_bearer(&validator);
+
+    state.seed_demo_hitl_orders_if_enabled().await;
+    assert_eq!(
+        AppState::DEMO_HITL_ORDER_IDS[0],
+        "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+    );
+
+    let app = create_router_with_app_state(state);
+    // AD-17 cap is $20 (2000 cents); keep under the ceiling for the seed smoke path.
+    let payload = json!({
+        "order_id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+        "amount_cents": 1500,
+        "reason": "SLA breach (+8.4 Days) courtesy freight & retention credit"
+    });
+
+    let req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/commands/orders/issue-credit")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::AUTHORIZATION, &auth_header)
+        .body(Body::from(payload.to_string()))
+        .unwrap();
+
+    let response = app.oneshot(req).await.unwrap();
+    assert_eq!(response.status(), StatusCode::ACCEPTED);
+    assert!(!publisher.is_empty());
+}
+
+#[tokio::test]
 async fn test_valid_courtesy_credit_commits_and_publishes_to_orders_events() {
     let (state, publisher, validator) = AppState::with_in_memory();
     let auth_header = issue_write_bearer(&validator);
@@ -312,10 +344,7 @@ async fn test_cancel_already_cancelled_order_returns_400_order_cancelled() {
         let mut handler = state.command_handler.lock().await;
         let _ = handler
             .handle_command(OrderCommand::CancelOrder(
-                ferrous_cqrses::commands::CancelOrderCommand::new(
-                    &order_id,
-                    "First cancellation",
-                ),
+                ferrous_cqrses::commands::CancelOrderCommand::new(&order_id, "First cancellation"),
             ))
             .await
             .unwrap();
