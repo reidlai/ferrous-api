@@ -212,6 +212,38 @@ impl AppState {
             .await;
     }
 
+    /// Investigation-canvas demo queue aggregate UUIDs (`orderUuid` in ferrous-frontend fixtures).
+    /// Display ids stay `OL-94821-SP` etc.; Approve posts these UUIDs (OpenAPI UUID constraint).
+    /// Seeded at API boot so HITL Approve against the offline fixtures does not 404.
+    pub const DEMO_HITL_ORDER_IDS: &'static [&'static str] = &[
+        "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", // OL-94821-SP
+        "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e", // OL-94790-RJ
+        "c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f", // OL-94615-MG
+    ];
+
+    /// Seeds the demo Investigation queue aggregates when `SEED_DEMO_HITL_ORDERS` is unset/true.
+    /// Set `SEED_DEMO_HITL_ORDERS=0` to skip (e.g. production).
+    pub async fn seed_demo_hitl_orders_if_enabled(&self) {
+        let enabled = match std::env::var("SEED_DEMO_HITL_ORDERS") {
+            Ok(value) => {
+                let trimmed = value.trim();
+                !(trimmed == "0" || trimmed.eq_ignore_ascii_case("false"))
+            }
+            Err(_) => true,
+        };
+        if !enabled {
+            tracing::info!("Skipping demo HITL order seed (SEED_DEMO_HITL_ORDERS disabled)");
+            return;
+        }
+        for order_id in Self::DEMO_HITL_ORDER_IDS {
+            self.seed_order(order_id).await;
+            tracing::info!(
+                order_id,
+                "Seeded demo HITL order aggregate for Investigation Approve"
+            );
+        }
+    }
+
     /// Creates a configured [`ferrous_cqrses::callback::CallbackService`] instance wired to this
     /// `AppState`'s command handler (SierraDB `ESCAN`/`EAPPEND`) and SSE broadcaster.
     ///
