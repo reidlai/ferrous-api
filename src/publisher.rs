@@ -120,8 +120,8 @@ pub trait IggyPublisher: Send + Sync + std::fmt::Debug {
 
     /// Serializes a [`DomainEvent`] and publishes it to `orders/consolidated` partitioned strictly by `order_id`.
     async fn publish_event(&self, event: &DomainEvent) -> Result<(), PublisherError> {
-        let payload = serde_json::to_vec(event)
-            .map_err(|e| PublisherError::Serialization(e.to_string()))?;
+        let payload =
+            serde_json::to_vec(event).map_err(|e| PublisherError::Serialization(e.to_string()))?;
 
         self.publish_raw(
             ORDERS_CONSOLIDATED_TOPIC,

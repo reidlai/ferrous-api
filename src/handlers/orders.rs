@@ -182,7 +182,8 @@ fn map_domain_error(e: DomainError, instance: &str) -> ApiError {
             ApiError::bad_request(problem)
         }
         DomainError::DuplicateCommand(id) => {
-            let mut problem = ProblemDetails::bad_request(format!("Duplicate command ID: {id}"), None);
+            let mut problem =
+                ProblemDetails::bad_request(format!("Duplicate command ID: {id}"), None);
             problem.instance = Some(instance.to_string());
             problem.code = Some("DuplicateCommand".to_string());
             problem.title = "DuplicateCommand".to_string();

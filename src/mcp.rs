@@ -24,10 +24,7 @@ pub fn build_mcp_router(state: AppState) -> Router {
         .with_state(state)
 }
 
-async fn handle_mcp_rpc(
-    State(state): State<AppState>,
-    Json(body): Json<Value>,
-) -> Json<Value> {
+async fn handle_mcp_rpc(State(state): State<AppState>, Json(body): Json<Value>) -> Json<Value> {
     let id = body.get("id").cloned().unwrap_or(Value::Null);
     let method = body
         .get("method")

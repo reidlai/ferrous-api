@@ -5,10 +5,7 @@ use axum::{
     http::{header, Request, StatusCode},
 };
 use ferrous_api::{
-    auth::SCOPE_API_READ,
-    create_router_with_app_state,
-    generated::Claims,
-    state::AppState,
+    auth::SCOPE_API_READ, create_router_with_app_state, generated::Claims, state::AppState,
 };
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
@@ -22,9 +19,7 @@ async fn post_mcp(app: axum::Router, token: Option<&str>, payload: Value) -> (St
     if let Some(t) = token {
         builder = builder.header(header::AUTHORIZATION, format!("Bearer {t}"));
     }
-    let req = builder
-        .body(Body::from(payload.to_string()))
-        .unwrap();
+    let req = builder.body(Body::from(payload.to_string())).unwrap();
     let resp = app.oneshot(req).await.unwrap();
     let status = resp.status();
     let bytes = resp.into_body().collect().await.unwrap().to_bytes();
@@ -63,7 +58,10 @@ async fn test_mcp_requires_kanidm_read_jwt_and_lists_only_ad8_safe_tools() {
         .iter()
         .filter_map(|t| t["name"].as_str())
         .collect();
-    assert_eq!(names, vec!["get_order", "list_orders", "propose_courtesy_credit"]);
+    assert_eq!(
+        names,
+        vec!["get_order", "list_orders", "propose_courtesy_credit"]
+    );
 
     // 3. Direct financial mutation tool is strictly rejected (AD-8)
     let (mut_status, mut_body) = post_mcp(

@@ -860,10 +860,10 @@ impl DeltaTableProvider {
                         for rec_val in records_arr {
                             let wire = serde_json::from_value::<WireOrderRecord>(rec_val.clone())
                                 .map_err(|e| {
-                                    LakehouseError::StorageIo(format!(
-                                        "Invalid inline OrderRecord in Delta log: {e}"
-                                    ))
-                                })?;
+                                LakehouseError::StorageIo(format!(
+                                    "Invalid inline OrderRecord in Delta log: {e}"
+                                ))
+                            })?;
                             parsed.push(OrderRecord::from(wire));
                         }
                         inline_records_by_path.insert(add_path, parsed);
@@ -1920,16 +1920,20 @@ pub trait OrderQueryEngine: Send + Sync + Debug {
     }
 
     /// Returns row counts and metadata for all 9 Kaggle Olist tables + `orders_current_state` (Story 24.1).
-    async fn olist_table_stats(&self) -> Result<crate::generated::OlistTablesResponse, QueryEngineError> {
+    async fn olist_table_stats(
+        &self,
+    ) -> Result<crate::generated::OlistTablesResponse, QueryEngineError> {
         let tables = crate::tidb_query_engine::TIDB_OLIST_TABLE_METADATA
             .iter()
-            .map(|&(table_name, role, ingestion_mode)| crate::generated::OlistTableStat {
-                table_name: table_name.to_string(),
-                role: role.to_string(),
-                ingestion_mode: ingestion_mode.to_string(),
-                row_count: 0,
-                status: "empty".to_string(),
-            })
+            .map(
+                |&(table_name, role, ingestion_mode)| crate::generated::OlistTableStat {
+                    table_name: table_name.to_string(),
+                    role: role.to_string(),
+                    ingestion_mode: ingestion_mode.to_string(),
+                    row_count: 0,
+                    status: "empty".to_string(),
+                },
+            )
             .collect();
         Ok(crate::generated::OlistTablesResponse {
             storage_engine: "in-memory".to_string(),
@@ -2181,7 +2185,8 @@ impl DataFusionOrderQueryEngine {
     }
 
     fn load_session(dir: &Path) -> Result<(u64, SessionContext), QueryEngineError> {
-        let current_provider = DeltaTableProvider::from_delta_path(ORDERS_CURRENT_STATE_TABLE, dir)?;
+        let current_provider =
+            DeltaTableProvider::from_delta_path(ORDERS_CURRENT_STATE_TABLE, dir)?;
         let mut combined_version = current_provider.delta_metadata().version;
         let session = SessionContext::new();
 
@@ -2269,8 +2274,7 @@ impl DataFusionOrderQueryEngine {
                         rec.items = order_items.clone();
                     }
                     if rec.total_amount_cents == 0 {
-                        rec.total_amount_cents =
-                            order_items.iter().map(|i| i.price_cents).sum();
+                        rec.total_amount_cents = order_items.iter().map(|i| i.price_cents).sum();
                     }
                 }
             }
@@ -2303,8 +2307,8 @@ impl DataFusionOrderQueryEngine {
             ));
         }
         let mut max_ver: Option<u64> = None;
-        for entry in fs::read_dir(&delta_log_dir)
-            .map_err(|e| QueryEngineError::StorageIo(e.to_string()))?
+        for entry in
+            fs::read_dir(&delta_log_dir).map_err(|e| QueryEngineError::StorageIo(e.to_string()))?
         {
             let path = entry
                 .map_err(|e| QueryEngineError::StorageIo(e.to_string()))?

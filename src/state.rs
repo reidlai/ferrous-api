@@ -7,8 +7,8 @@ use std::sync::Arc;
 use ferrous_cqrses::handler::CommandHandler;
 
 use crate::auth::JwtValidator;
-use crate::query_engine::{InMemoryOrderQueryEngine, OrderQueryEngine, SessionContext};
 use crate::publisher::{IggyPublisher, InMemoryIggyPublisher};
+use crate::query_engine::{InMemoryOrderQueryEngine, OrderQueryEngine, SessionContext};
 use crate::sse::EventStreamBroadcaster;
 use crate::telemetry::{BenchmarkTelemetryBroadcaster, PipelineTelemetryHub};
 

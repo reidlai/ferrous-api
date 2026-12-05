@@ -729,7 +729,10 @@ pub struct BasicAuthResponse {
 
 const DEFAULT_DEV_OPERATOR_PASSWORD: &str = "ferrous-demo-2026";
 
-fn resolve_operator_persona(username: &str, password: &str) -> Option<(&'static str, &'static str)> {
+fn resolve_operator_persona(
+    username: &str,
+    password: &str,
+) -> Option<(&'static str, &'static str)> {
     let (role, env_var) = match username {
         "carlos.support" => ("customer_specialist", "CARLOS_SUPPORT_PASSWORD"),
         "operations.lead" => ("operations_manager", "OPS_LEAD_PASSWORD"),

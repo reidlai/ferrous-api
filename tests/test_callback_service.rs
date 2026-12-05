@@ -310,7 +310,10 @@ async fn test_malformed_callback_payload_rejected() {
     }
 
     // 6. Bad JSON bytes via process_message
-    match callback_service.process_message(b"invalid json bytes").await {
+    match callback_service
+        .process_message(b"invalid json bytes")
+        .await
+    {
         Err(CallbackError::Deserialization(_)) => {}
         other => panic!("Expected Deserialization error for bad json, got {other:?}"),
     }
@@ -483,11 +486,10 @@ async fn test_iggy_publish_failure_rolls_back_sierradb() {
             .unwrap();
     }
 
-    let callback_service: CallbackService = CallbackService::from(state.clone()).with_publisher(
-        std::sync::Arc::new(ferrous_api::state::IggyCallbackPublisherAdapter(
-            publisher.clone(),
-        )),
-    );
+    let callback_service: CallbackService =
+        CallbackService::from(state.clone()).with_publisher(std::sync::Arc::new(
+            ferrous_api::state::IggyCallbackPublisherAdapter(publisher.clone()),
+        ));
     let message = SettlementCallbackMessage {
         order_id: order_id.clone(),
         amount_cents: 1000,

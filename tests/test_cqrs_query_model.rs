@@ -74,10 +74,8 @@ async fn test_in_memory_order_query_engine_executes_canonical_queries() {
 
 #[tokio::test]
 async fn test_datafusion_query_engine_reloads_on_delta_log_version_advance_without_write_hook() {
-    let tmp_dir = std::env::temp_dir().join(format!(
-        "ferrous_epic19_delta_{}",
-        uuid::Uuid::now_v7()
-    ));
+    let tmp_dir =
+        std::env::temp_dir().join(format!("ferrous_epic19_delta_{}", uuid::Uuid::now_v7()));
     fs::create_dir_all(&tmp_dir).unwrap();
 
     // 1. Write initial Delta Lake v0 snapshot externally (simulating Projection commit)
@@ -192,7 +190,11 @@ async fn test_ad34_olist_orders_ndjson_and_cqrs_projection_overlay_query_engine(
         r#"{"order_id":"olist-002","customer_id":"cust-b","order_status":"shipped","order_purchase_timestamp":"2017-10-03T08:15:00Z","order_approved_at":"2017-10-03T08:30:00Z","order_delivered_carrier_date":"2017-10-05T12:00:00Z","order_delivered_customer_date":null,"order_estimated_delivery_date":"2017-10-20T00:00:00Z"}"#,
         "\n"
     );
-    std::fs::write(olist_dir.join("part-00000000000000000001.ndjson"), olist_ndjson).unwrap();
+    std::fs::write(
+        olist_dir.join("part-00000000000000000001.ndjson"),
+        olist_ndjson,
+    )
+    .unwrap();
     std::fs::write(
         olist_dir.join("_delta_log/00000000000000000000.json"),
         "{\"protocol\":{\"minReaderVersion\":1,\"minWriterVersion\":2}}\n{\"metaData\":{\"id\":\"olist-orders\",\"name\":\"olist_orders\"}}\n",
@@ -316,7 +318,11 @@ async fn test_story_22_4_all_9_olist_tables_registration_and_item_hydration() {
     .expect("must load all 9 Olist tables + orders_current_state");
 
     let registered = engine.registered_tables();
-    assert_eq!(registered.len(), 10, "orders_current_state + 9 olist_* tables");
+    assert_eq!(
+        registered.len(),
+        10,
+        "orders_current_state + 9 olist_* tables"
+    );
     for tbl in ferrous_api::ALL_OLIST_TABLES {
         assert!(
             registered.iter().any(|r| r == tbl),
