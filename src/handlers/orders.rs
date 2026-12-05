@@ -128,24 +128,47 @@ fn format_brl_cents(cents: i64) -> String {
     )
 }
 
+/// Operator-facing AD-17 detail. `total_cents` is cumulative (already issued + this request).
+fn courtesy_credit_exceeded_detail(total_cents: i64, max_cents: i64, request_cents: i64) -> String {
+    let total_brl = format_brl_cents(total_cents);
+    let limit_brl = format_brl_cents(max_cents);
+    let already_cents = total_cents.saturating_sub(request_cents.max(0));
+    if already_cents > 0 && request_cents > 0 {
+        let request_brl = format_brl_cents(request_cents);
+        let already_brl = format_brl_cents(already_cents);
+        format!(
+            "Approving {request_brl} would bring cumulative courtesy credit to {total_brl} (already issued {already_brl}), exceeding the AD-17 maximum of {limit_brl}. Reduce the amount and try again."
+        )
+    } else {
+        format!(
+            "Courtesy credit of {total_brl} exceeds the maximum allowed limit of {limit_brl}. Reduce the amount and try again."
+        )
+    }
+}
+
+fn map_courtesy_credit_exceeded(
+    total_cents: i64,
+    max_cents: i64,
+    request_cents: i64,
+    instance: &str,
+) -> ApiError {
+    let mut problem = ProblemDetails::bad_request(
+        courtesy_credit_exceeded_detail(total_cents, max_cents, request_cents),
+        None,
+    );
+    problem.instance = Some(instance.to_string());
+    problem.code = Some("CourtesyCreditExceeded".to_string());
+    problem.title = "CourtesyCreditExceeded".to_string();
+    problem.r#type = "urn:ferrouscx:error:courtesy-credit-exceeded".to_string();
+    ApiError::bad_request(problem)
+}
+
 /// Maps domain invariant and rehydration errors to strongly typed RFC 7807 `ApiError` responses.
 fn map_domain_error(e: DomainError, instance: &str) -> ApiError {
     match e {
         DomainError::CourtesyCreditExceeded(cur, max) => {
-            // Operator-facing BRL (AD-17 ceiling is 2000 cents = R$ 20,00).
-            let attempted_brl = format_brl_cents(cur);
-            let limit_brl = format_brl_cents(max);
-            let mut problem = ProblemDetails::bad_request(
-                format!(
-                    "Courtesy credit of {attempted_brl} exceeds the maximum allowed limit of {limit_brl}. Reduce the amount and try again."
-                ),
-                None,
-            );
-            problem.instance = Some(instance.to_string());
-            problem.code = Some("CourtesyCreditExceeded".to_string());
-            problem.title = "CourtesyCreditExceeded".to_string();
-            problem.r#type = "urn:ferrouscx:error:courtesy-credit-exceeded".to_string();
-            ApiError::bad_request(problem)
+            // Without the request amount, treat `cur` as the attempted figure (single-shot / legacy).
+            map_courtesy_credit_exceeded(cur, max, cur, instance)
         }
         DomainError::OrderCancelled => {
             let mut problem = ProblemDetails::bad_request("Order is cancelled", None);
@@ -232,7 +255,12 @@ impl OrdersApi for OrdersHandler {
             handler
                 .handle_command(order_cmd)
                 .await
-                .map_err(|e| map_domain_error(e, INSTANCE))?
+                .map_err(|e| match e {
+                    DomainError::CourtesyCreditExceeded(total, max) => {
+                        map_courtesy_credit_exceeded(total, max, payload.amount_cents, INSTANCE)
+                    }
+                    other => map_domain_error(other, INSTANCE),
+                })?
         };
 
         // 2. Post-commit publication to Apache Iggy orders/consolidated
