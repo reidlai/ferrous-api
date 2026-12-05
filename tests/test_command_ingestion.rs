@@ -176,6 +176,70 @@ async fn test_excessive_courtesy_credit_returns_400_courtesy_credit_exceeded() {
 }
 
 #[tokio::test]
+async fn test_cumulative_courtesy_credit_exceeded_explains_already_issued() {
+    let (state, publisher, validator) = AppState::with_in_memory();
+    let auth_header = issue_write_bearer(&validator);
+    let order_id = Uuid::now_v7().to_string();
+    state.seed_order(&order_id).await;
+
+    let app = create_router_with_app_state(state);
+
+    // First credit fills the AD-17 ceiling (R$ 20,00).
+    let first = Request::builder()
+        .method("POST")
+        .uri("/api/v1/commands/orders/issue-credit")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::AUTHORIZATION, &auth_header)
+        .body(Body::from(
+            json!({
+                "order_id": order_id,
+                "amount_cents": 2000,
+                "reason": "Initial AD-17 fill"
+            })
+            .to_string(),
+        ))
+        .unwrap();
+    let first_resp = app.clone().oneshot(first).await.unwrap();
+    assert_eq!(first_resp.status(), StatusCode::ACCEPTED);
+
+    // Incremental R$ 10,00 would make cumulative R$ 30,00.
+    let second = Request::builder()
+        .method("POST")
+        .uri("/api/v1/commands/orders/issue-credit")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::AUTHORIZATION, &auth_header)
+        .body(Body::from(
+            json!({
+                "order_id": order_id,
+                "amount_cents": 1000,
+                "reason": "Follow-up goodwill"
+            })
+            .to_string(),
+        ))
+        .unwrap();
+    let response = app.oneshot(second).await.unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let problem: ProblemDetails = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(problem.code.as_deref(), Some("CourtesyCreditExceeded"));
+    let detail = problem.detail.as_deref().unwrap_or("");
+    assert!(
+        detail.contains("R$ 10,00")
+            && detail.contains("R$ 30,00")
+            && detail.contains("already issued R$ 20,00")
+            && detail.contains("R$ 20,00"),
+        "cumulative detail must explain request + already issued + total, got: {detail}"
+    );
+    assert!(!detail.contains("cents") && !detail.contains("$20.00"));
+    assert_eq!(
+        publisher.len(),
+        1,
+        "only the first accepted credit publishes"
+    );
+}
+
+#[tokio::test]
 async fn test_credit_attempt_on_cancelled_order_returns_400_order_cancelled() {
     let (state, publisher, validator) = AppState::with_in_memory();
     let auth_header = issue_write_bearer(&validator);
