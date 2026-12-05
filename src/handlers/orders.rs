@@ -114,12 +114,31 @@ impl OrdersHandler {
     }
 }
 
+/// Format integer cents as Brazilian Real for operator-facing problem details (e.g. 2980 → `R$ 29,80`).
+fn format_brl_cents(cents: i64) -> String {
+    let negative = cents < 0;
+    let abs = cents.unsigned_abs();
+    let whole = abs / 100;
+    let frac = abs % 100;
+    format!(
+        "{}R$ {},{:02}",
+        if negative { "-" } else { "" },
+        whole,
+        frac
+    )
+}
+
 /// Maps domain invariant and rehydration errors to strongly typed RFC 7807 `ApiError` responses.
 fn map_domain_error(e: DomainError, instance: &str) -> ApiError {
     match e {
         DomainError::CourtesyCreditExceeded(cur, max) => {
+            // Operator-facing BRL (AD-17 ceiling is 2000 cents = R$ 20,00).
+            let attempted_brl = format_brl_cents(cur);
+            let limit_brl = format_brl_cents(max);
             let mut problem = ProblemDetails::bad_request(
-                format!("Courtesy credit of {cur} cents exceeds maximum allowed limit of {max} cents ($20.00)"),
+                format!(
+                    "Courtesy credit of {attempted_brl} exceeds the maximum allowed limit of {limit_brl}. Reduce the amount and try again."
+                ),
                 None,
             );
             problem.instance = Some(instance.to_string());
@@ -163,7 +182,8 @@ fn map_domain_error(e: DomainError, instance: &str) -> ApiError {
             ApiError::bad_request(problem)
         }
         DomainError::DuplicateCommand(id) => {
-            let mut problem = ProblemDetails::bad_request(format!("Duplicate command ID: {id}"), None);
+            let mut problem =
+                ProblemDetails::bad_request(format!("Duplicate command ID: {id}"), None);
             problem.instance = Some(instance.to_string());
             problem.code = Some("DuplicateCommand".to_string());
             problem.title = "DuplicateCommand".to_string();

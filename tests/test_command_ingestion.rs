@@ -161,6 +161,15 @@ async fn test_excessive_courtesy_credit_returns_400_courtesy_credit_exceeded() {
     assert_eq!(problem.status, 400);
     assert_eq!(problem.title, "CourtesyCreditExceeded");
     assert_eq!(problem.code.as_deref(), Some("CourtesyCreditExceeded"));
+    let detail = problem.detail.as_deref().unwrap_or("");
+    assert!(
+        detail.contains("R$ 25,00") && detail.contains("R$ 20,00"),
+        "operator-facing detail must use BRL, got: {detail}"
+    );
+    assert!(
+        !detail.contains("cents") && !detail.contains("$20.00"),
+        "operator-facing detail must not use cents/USD wording, got: {detail}"
+    );
 
     // Invariant check prevents event publication to Iggy or SSE
     assert!(publisher.is_empty());

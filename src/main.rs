@@ -98,8 +98,8 @@ async fn run_server() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
 
-    let sierradb_url = std::env::var("SIERRADB_URL")
-        .unwrap_or_else(|_| "127.0.0.1:9090".to_string());
+    let sierradb_url =
+        std::env::var("SIERRADB_URL").unwrap_or_else(|_| "127.0.0.1:9090".to_string());
     let command_handler = match CommandHandler::connect_sierra(&sierradb_url).await {
         Ok(h) => {
             info!(sierradb_url = %sierradb_url, "Connected to SierraDB event store");
@@ -115,7 +115,8 @@ async fn run_server() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
-    let mut app_state = AppState::with_command_handler(publisher, jwt_validator, session_context, command_handler);
+    let mut app_state =
+        AppState::with_command_handler(publisher, jwt_validator, session_context, command_handler);
 
     if let Ok(tidb_url) = std::env::var("TIDB_URL") {
         if !tidb_url.trim().is_empty() {

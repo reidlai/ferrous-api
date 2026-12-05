@@ -25,8 +25,13 @@ pub use ferrous_cqrses::callback::{
 pub use ferrous_cqrses::queries::{
     GetOrderQuery, ListOrdersQuery, DEFAULT_LIST_ORDERS_LIMIT, MAX_LIST_ORDERS_LIMIT,
 };
+pub use ferrous_cqrses::write_delta_table_snapshot;
 pub use generated::*;
 pub use handlers::*;
+pub use publisher::{
+    IggyPublisher, InMemoryIggyPublisher, PublishedMessage, PublisherError, TcpIggyPublisher,
+    ORDERS_CALLBACK_TOPIC, ORDERS_CONSOLIDATED_TOPIC, ORDERS_EVENTS_TOPIC, ORDERS_INTAKE_TOPIC,
+};
 pub use query_engine::{
     DataFusionOrderQueryEngine, DeltaLogMetadata, DeltaTableProvider, FederatedOrderDisputeRow,
     InMemoryOrderQueryEngine, LakehouseError, OperationalDisputeRecord, OperationalTableProvider,
@@ -36,11 +41,6 @@ pub use query_engine::{
     OLIST_ORDERS_TABLE, OLIST_ORDER_ITEMS_TABLE, OLIST_ORDER_PAYMENTS_TABLE,
     OLIST_ORDER_REVIEWS_TABLE, OLIST_PRODUCTS_TABLE, OLIST_SELLERS_TABLE,
     OPERATIONAL_DISPUTES_TABLE, ORDERS_CURRENT_STATE_TABLE,
-};
-pub use ferrous_cqrses::write_delta_table_snapshot;
-pub use publisher::{
-    IggyPublisher, InMemoryIggyPublisher, PublishedMessage, PublisherError, TcpIggyPublisher,
-    ORDERS_CALLBACK_TOPIC, ORDERS_CONSOLIDATED_TOPIC, ORDERS_EVENTS_TOPIC, ORDERS_INTAKE_TOPIC,
 };
 pub use sse::{
     AgentTaskHandle, EventStreamBroadcaster, EventStreamFilter, SseAbortGuard,
@@ -197,10 +197,9 @@ pub fn create_router_with_app_state(app_state: AppState) -> Router {
 
 /// Creates Axum router configured with a custom [`ApiState`] and default Kanidm PEP middleware.
 pub fn create_router_with_state(state: ApiState) -> Router {
-    build_api_router(state)
-        .layer(RequireScope::for_path_prefix(
-            Arc::new(JwtValidator::default()),
-            "/api/v1/commands",
-            SCOPE_API_WRITE,
-        ))
+    build_api_router(state).layer(RequireScope::for_path_prefix(
+        Arc::new(JwtValidator::default()),
+        "/api/v1/commands",
+        SCOPE_API_WRITE,
+    ))
 }

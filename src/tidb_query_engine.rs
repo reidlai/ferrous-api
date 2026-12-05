@@ -16,16 +16,40 @@ use crate::query_engine::{OrderQueryEngine, QueryEngineError};
 
 /// Canonical 10-table metadata: 9 Kaggle Olist tables + CQRS `orders_current_state`.
 pub const TIDB_OLIST_TABLE_METADATA: &[(&str, &str, &str)] = &[
-    ("olist_orders", "Canonical Order Fact", "stream: olist/orders_stream"),
-    ("olist_order_items", "Order Line Items", "stream: olist/order_items_stream"),
-    ("olist_order_payments", "Order Payment Legs", "stream: olist/order_payments_stream"),
-    ("olist_order_reviews", "Customer Reviews", "stream: olist/order_reviews_stream"),
+    (
+        "olist_orders",
+        "Canonical Order Fact",
+        "stream: olist/orders_stream",
+    ),
+    (
+        "olist_order_items",
+        "Order Line Items",
+        "stream: olist/order_items_stream",
+    ),
+    (
+        "olist_order_payments",
+        "Order Payment Legs",
+        "stream: olist/order_payments_stream",
+    ),
+    (
+        "olist_order_reviews",
+        "Customer Reviews",
+        "stream: olist/order_reviews_stream",
+    ),
     ("olist_customers", "Customer Directory", "dimension: batch"),
     ("olist_products", "Product Catalog", "dimension: batch"),
     ("olist_sellers", "Seller Directory", "dimension: batch"),
     ("olist_geolocation", "CEP Geolocation", "dimension: batch"),
-    ("olist_category_translation", "PT→EN Categories", "dimension: batch"),
-    ("orders_current_state", "CQRS Materialized View", "stream: orders/consolidated"),
+    (
+        "olist_category_translation",
+        "PT→EN Categories",
+        "dimension: batch",
+    ),
+    (
+        "orders_current_state",
+        "CQRS Materialized View",
+        "stream: orders/consolidated",
+    ),
 ];
 
 /// Live TiDB transactional [`OrderQueryEngine`] backend (AD-36).
@@ -77,9 +101,12 @@ impl TiDbOrderQueryEngine {
                 let price: f64 = r.try_get("price").unwrap_or(0.0);
                 let freight: f64 = r.try_get("freight_value").unwrap_or(0.0);
                 let category_name: Option<String> = r.try_get("product_category_name").ok();
-                let category_english: Option<String> = r.try_get("product_category_name_english").ok();
+                let category_english: Option<String> =
+                    r.try_get("product_category_name_english").ok();
                 let shipping_limit_date = parse_opt_tidb_dt(
-                    r.try_get::<Option<String>, _>("shipping_limit_str").ok().flatten(),
+                    r.try_get::<Option<String>, _>("shipping_limit_str")
+                        .ok()
+                        .flatten(),
                 );
                 OrderItem {
                     item_id: format!("{order_id}-{seq}"),
@@ -144,10 +171,14 @@ impl TiDbOrderQueryEngine {
             review_comment_title: row.try_get("review_comment_title").ok(),
             review_comment_message: row.try_get("review_comment_message").ok(),
             review_creation_date: parse_opt_tidb_dt(
-                row.try_get::<Option<String>, _>("creation_str").ok().flatten(),
+                row.try_get::<Option<String>, _>("creation_str")
+                    .ok()
+                    .flatten(),
             ),
             review_answer_timestamp: parse_opt_tidb_dt(
-                row.try_get::<Option<String>, _>("answer_str").ok().flatten(),
+                row.try_get::<Option<String>, _>("answer_str")
+                    .ok()
+                    .flatten(),
             ),
         })
     }
@@ -228,12 +259,36 @@ impl OrderQueryEngine for TiDbOrderQueryEngine {
             let status: String = row.try_get("order_status").unwrap_or_default();
             let mut total_amount_cents: i64 = row.try_get("total_amount_cents").unwrap_or(0);
             let courtesy_credit_cents: Option<i64> = row.try_get("courtesy_credit_cents").ok();
-            let created_at = parse_tidb_dt(row.try_get::<Option<String>, _>("created_str").ok().flatten());
-            let updated_at = parse_tidb_dt(row.try_get::<Option<String>, _>("updated_str").ok().flatten());
-            let order_approved_at = parse_opt_tidb_dt(row.try_get::<Option<String>, _>("approved_str").ok().flatten());
-            let order_delivered_carrier_date = parse_opt_tidb_dt(row.try_get::<Option<String>, _>("carrier_str").ok().flatten());
-            let order_delivered_customer_date = parse_opt_tidb_dt(row.try_get::<Option<String>, _>("delivered_str").ok().flatten());
-            let order_estimated_delivery_date = parse_opt_tidb_dt(row.try_get::<Option<String>, _>("estimated_str").ok().flatten());
+            let created_at = parse_tidb_dt(
+                row.try_get::<Option<String>, _>("created_str")
+                    .ok()
+                    .flatten(),
+            );
+            let updated_at = parse_tidb_dt(
+                row.try_get::<Option<String>, _>("updated_str")
+                    .ok()
+                    .flatten(),
+            );
+            let order_approved_at = parse_opt_tidb_dt(
+                row.try_get::<Option<String>, _>("approved_str")
+                    .ok()
+                    .flatten(),
+            );
+            let order_delivered_carrier_date = parse_opt_tidb_dt(
+                row.try_get::<Option<String>, _>("carrier_str")
+                    .ok()
+                    .flatten(),
+            );
+            let order_delivered_customer_date = parse_opt_tidb_dt(
+                row.try_get::<Option<String>, _>("delivered_str")
+                    .ok()
+                    .flatten(),
+            );
+            let order_estimated_delivery_date = parse_opt_tidb_dt(
+                row.try_get::<Option<String>, _>("estimated_str")
+                    .ok()
+                    .flatten(),
+            );
 
             let (items, payments, review, customer) = tokio::join!(
                 self.fetch_olist_items(&order_id),
@@ -249,7 +304,9 @@ impl OrderQueryEngine for TiDbOrderQueryEngine {
             }
             let (customer_unique_id, customer_zip_code_prefix, customer_city, customer_state) =
                 match customer {
-                    Some((uid, zip, city, state)) => (Some(uid), Some(zip), Some(city), Some(state)),
+                    Some((uid, zip, city, state)) => {
+                        (Some(uid), Some(zip), Some(city), Some(state))
+                    }
                     None => (None, None, None, None),
                 };
 
@@ -299,11 +356,31 @@ impl OrderQueryEngine for TiDbOrderQueryEngine {
         let order_id: String = row.try_get("order_id").unwrap_or_default();
         let customer_id: String = row.try_get("customer_id").unwrap_or_default();
         let status: String = row.try_get("order_status").unwrap_or_default();
-        let created_at = parse_tidb_dt(row.try_get::<Option<String>, _>("created_str").ok().flatten());
-        let order_approved_at = parse_opt_tidb_dt(row.try_get::<Option<String>, _>("approved_str").ok().flatten());
-        let order_delivered_carrier_date = parse_opt_tidb_dt(row.try_get::<Option<String>, _>("carrier_str").ok().flatten());
-        let order_delivered_customer_date = parse_opt_tidb_dt(row.try_get::<Option<String>, _>("delivered_str").ok().flatten());
-        let order_estimated_delivery_date = parse_opt_tidb_dt(row.try_get::<Option<String>, _>("estimated_str").ok().flatten());
+        let created_at = parse_tidb_dt(
+            row.try_get::<Option<String>, _>("created_str")
+                .ok()
+                .flatten(),
+        );
+        let order_approved_at = parse_opt_tidb_dt(
+            row.try_get::<Option<String>, _>("approved_str")
+                .ok()
+                .flatten(),
+        );
+        let order_delivered_carrier_date = parse_opt_tidb_dt(
+            row.try_get::<Option<String>, _>("carrier_str")
+                .ok()
+                .flatten(),
+        );
+        let order_delivered_customer_date = parse_opt_tidb_dt(
+            row.try_get::<Option<String>, _>("delivered_str")
+                .ok()
+                .flatten(),
+        );
+        let order_estimated_delivery_date = parse_opt_tidb_dt(
+            row.try_get::<Option<String>, _>("estimated_str")
+                .ok()
+                .flatten(),
+        );
 
         let (items, payments, review, customer) = tokio::join!(
             self.fetch_olist_items(&order_id),
@@ -441,7 +518,9 @@ impl OrderQueryEngine for TiDbOrderQueryEngine {
                 status: r.try_get("order_status").unwrap_or_default(),
                 total_amount_cents: r.try_get("total_amount_cents").unwrap_or(0),
                 currency: "BRL".to_string(),
-                created_at: parse_tidb_dt(r.try_get::<Option<String>, _>("created_str").ok().flatten()),
+                created_at: parse_tidb_dt(
+                    r.try_get::<Option<String>, _>("created_str").ok().flatten(),
+                ),
             })
             .collect();
 
